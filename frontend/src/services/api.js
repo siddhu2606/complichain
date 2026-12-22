@@ -1,6 +1,6 @@
 // Single switch between the in-browser mock and the real backend.
 // VITE_API_MODE=mock (default)  -> demo data, no server needed
-// VITE_API_MODE=live            -> calls VITE_API_BASE_URL (Team A's Express backend)
+// VITE_API_MODE=live            -> calls the CompliChain Express backend
 
 import { httpApi } from './httpApi.js';
 import { mockApi, ApiError } from './mockApi.js';

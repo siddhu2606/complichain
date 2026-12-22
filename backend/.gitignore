@@ -1,0 +1,10 @@
+.env
+node_modules/
+db.json
+db.json.tmp
+db.json.restore-*.bak
+db.json.restore-*.tmp
+contract-config.json
+uploads/
+incoming-docs/*
+!incoming-docs/.gitkeep

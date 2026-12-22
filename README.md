@@ -1,12 +1,14 @@
 # CompliChain
 
-**Enterprise Compliance Management Platform. Team A dashboard.**
+**Pharmaceutical & Life Sciences Compliance Platform.**
 
-A web dashboard that helps a company keep its compliance documents in order:
-- store licences, certificates and policies in one place;
+See [PROJECT_STATUS.md](./PROJECT_STATUS.md) for the maintained implementation, run instructions, and current limitations.
+
+A web application that helps pharmaceutical manufacturers manage quality and compliance records:
+- store Certificates of Analysis (CoA), GMP certificates, SOPs, CAPA records and licences;
 - see what is about to expire and renew it in time;
-- send documents through an approval workflow;
-- check that a file hasn't been changed;
+- submit records for QA review with a recorded decision;
+- verify document fingerprints and version lineage on MST testnet;
 - keep an audit trail;
 - produce reports for management and auditors.
 
@@ -66,14 +68,15 @@ Our research-gap work focused on three things existing tools do badly:
 
 ---
 
-## 2. Who builds what (Team A vs Team B)
+## 2. Application components
 
 | Team | Builds |
 |---|---|
-| **Team A (us)** | React dashboard (this repo), Node/Express backend, PostgreSQL database, approval workflow, reminders, audit table, reports |
-| **Team B** | Blockchain part (Hyperledger Fabric), the adapter that writes document hashes to the ledger, and ledger lookups |
+| **Frontend** | React dashboard, document workflows, dashboards, reports and file verification |
+| **Backend** | Node/Express API, local JSON metadata and file storage, role checks and MST transaction signing |
+| **MST registry** | Solidity contract for document hashes, entity addresses, QA decisions and renewal lineage |
 
-**Note:** the Team A rulebook lists "Blockchain integration" under Team A. That is a mistake: it is Team B's work. Team A only **displays** what Team B sends: ledger status, ledger history entries and the ledger comparison result. See [section 12](#12-for-team-b-blockchain).
+The frontend uses browser-local mock data by default. The `backend/` folder contains the MST-connected development API and contract deployment code.
 
 ---
 
@@ -94,7 +97,7 @@ Our research-gap work focused on three things existing tools do badly:
 
 1. Sign in as **Priya**.
 2. Click **Upload document**, choose any PDF, fill in the form and click **Upload and send for approval**.
-3. Sign out. Sign in as **Ananya** and open **Approvals**. Priya's document is waiting. Open it and click **Approve**.
+3. Sign out. Sign in as **Ananya** and open **Approvals**. Priya's document is waiting. Open it, enter the QA approval basis, and click **Approve**.
 4. Open **Verify**, pick that document and drop the **same** PDF. The result is "Fingerprint matches". Drop a **different** file. The result is "Fingerprint does not match".
 5. On the document page, click **Renew** and upload a new file. Version 2 is created and version 1 is kept.
 6. Open **Audit trail**. Every step above is listed, and can be exported as CSV.
@@ -173,7 +176,7 @@ Every document has **three separate statuses**. They are never merged into one c
 |---|---|---|
 | **Approval** | Draft, Pending approval, Approved, Rejected, Revoked | Where it is in the workflow |
 | **Expiry** (calculated from the expiry date) | Valid, Expiring (30 days or less), Expired | Whether it is still in date |
-| **Ledger** (from Team B) | Not submitted, Pending, Registered, Failed, Unknown | Whether its hash is on the blockchain |
+| **MST registry** | Not submitted, Pending, Registered, Failed, Unknown | Whether its hash is on MST |
 
 **Audit-ready** means Approved **and** not Expired.
 
@@ -218,7 +221,8 @@ These come from the Team A rulebook:
 | Charts | Hand-written SVG (no chart library) |
 | Linting | oxlint |
 | Hosting | GitHub Pages, deployed by GitHub Actions |
-| Planned backend | Node.js + Express, PostgreSQL (Team A); Hyperledger Fabric (Team B) |
+| Backend | Node.js + Express, local JSON metadata and file storage |
+| Registry | Solidity smart contract deployed to MST testnet with ethers v6 |
 
 ---
 
@@ -226,10 +230,23 @@ These come from the Team A rulebook:
 
 **You need:** [Node.js](https://nodejs.org) 20 or newer, and [Git](https://git-scm.com).
 
-```bash
-git clone https://github.com/siddhu2606/complichain.git
-cd complichain/frontend
+```powershell
+Set-Location .\backend
+Copy-Item .env.example .env
 npm install
+npm run wallet
+# Add the generated key to .env, fund the wallet, then deploy:
+npm run deploy
+npm start
+```
+
+In another PowerShell window:
+
+```powershell
+Set-Location .\frontend
+npm install
+Copy-Item .env.example .env.local
+# Set VITE_API_MODE=live in .env.local, then:
 npm run dev
 ```
 
@@ -289,7 +306,7 @@ complichain/
 
 The dashboard works **without a backend**. `src/services/mockApi.js` behaves like the real backend and stores data in the browser's localStorage, under the key `complichain.mock.v1`.
 
-When the Express backend is ready, create `frontend/.env.local`:
+To use the Express backend, create `frontend/.env.local`:
 
 ```
 VITE_API_MODE=live
@@ -300,9 +317,9 @@ Restart `npm run dev`. The pages don't change, because they all go through `src/
 
 ---
 
-## 11. API the backend must provide
+## 11. Backend API
 
-Base URL: `/api/v1`. JSON fields are camelCase (`approvalStatus`, `blockchainStatus`, `sha256Hash`, `expiryDate`). The exact response shapes are whatever `mockApi.js` returns, so use it as the reference.
+Base URL: `/api/v1`. The Express backend implements the routes below and the additional routes used by the UI. JSON fields are camelCase (`approvalStatus`, `blockchainStatus`, `sha256Hash`, `expiryDate`) and response shapes follow `mockApi.js`.
 
 **From the rulebook:**
 
@@ -319,7 +336,7 @@ Base URL: `/api/v1`. JSON fields are camelCase (`approvalStatus`, `blockchainSta
 | GET | `/dashboard` | Counts for the dashboard |
 | GET | `/audit-events` | Audit trail |
 
-**Extra endpoints the UI needs** (to be added to the API contract):
+**Additional endpoints used by the UI:**
 
 | Method | Endpoint | Why |
 |---|---|---|
@@ -333,9 +350,9 @@ Base URL: `/api/v1`. JSON fields are camelCase (`approvalStatus`, `blockchainSta
 
 ---
 
-## 12. For Team B (blockchain)
+## 12. MST registry
 
-The browser **never talks to Fabric or to the adapter directly**. Our backend calls your adapter and passes the results to the dashboard in these fields:
+The browser never receives an MST private key and never sends transactions directly. The backend computes SHA-256 from the uploaded bytes, submits the fingerprint and minimal metadata to the contract, and returns transaction hashes to the UI.
 
 | Screen | What it shows | Field |
 |---|---|---|
@@ -344,12 +361,12 @@ The browser **never talks to Fabric or to the adapter directly**. Our backend ca
 | Document page, History tab | Ledger entries, tagged "Ledger" | `GET /documents/:id/history` â†’ items with `source: "LEDGER"`, `action`, `timestamp`, `details.transactionId` |
 | Verify | "Ledger comparison" check | `POST /documents/:id/verify` â†’ `ledger: { compared: true, match: true/false, transactionId }` |
 
-Until the adapter is connected:
+In frontend mock mode:
 - verify returns `ledger: { compared: false, reason: "ADAPTER_NOT_CONNECTED" }`, and the UI shows **"Not checked"**;
 - new uploads stay **Not submitted**;
 - ledger values in the demo data are **samples** and are labelled as samples.
 
-What your adapter's answers need to support:
+The live MST backend enforces these rules:
 - Only `REGISTERED` is shown as confirmed. `PENDING`, `FAILED` and `UNKNOWN` are never shown as success.
 - A hash match is described as "this file is unchanged", not as "the issuer is genuine".
 
@@ -426,30 +443,24 @@ The live GitHub Pages site was also checked: sign-in, the dashboard, and opening
 
 ---
 
-## 16. Limitations and what is not built yet
+## 16. Limitations and what is not production-ready
 
-- **The backend is not built yet.** The live site uses demo data only.
-- **Demo data lives in each visitor's browser.** Two people using the live site do not see each other's changes.
-- **Reminders are simulated.** The real system needs a scheduled backend job (and email).
-- **Demo-mode hashing happens in the browser.** In the real system it must happen on the server.
-- **Ledger data is sample data** until Team B's adapter is connected.
-- **Demo login is not real security.** Anyone can sign in as any demo account. Real authentication and access control belong in the backend.
+- The backend is a local development prototype using `db.json` and local file storage, not a production database or backed-up records system.
+- Backend demo accounts use a shared password; sessions are held in memory and all on-chain decisions use the contract-owner wallet.
+- This is **not a validated 21 CFR Part 11 system** and does not guarantee regulatory compliance. Production use requires validated identity and electronic-signature controls, individual signing credentials, record retention, access-control testing and operational procedures.
+- The MST testnet and explorer endpoint must be confirmed against current network documentation. Testnet records are not production evidence.
+- Blockchain data is public and irreversible. Never put personal data, confidential batch data or sensitive approval comments on-chain.
+- Expiry reminders are scheduled in the local backend but are not email notifications.
 
 ---
 
 ## 17. Next steps
 
-1. Agree the API contract, including the 7 extra endpoints, in `docs/API-CONTRACT.md`.
-2. Build the Express + PostgreSQL backend:
-   - auth;
-   - documents and versions;
-   - approvals;
-   - audit table;
-   - server-side SHA-256;
-   - file storage.
-3. Add the scheduled reminder job (60 / 30 / 7 / 0 days) with email.
-4. Connect Team B's adapter through the backend and switch the frontend to `VITE_API_MODE=live`.
-5. Add backend tests for access control (each role can only do what it should).
+1. Follow `backend/README.md` to generate a wallet, fund it with testnet tokens and deploy the registry.
+2. Switch the frontend to `VITE_API_MODE=live` and test the API routes and role restrictions.
+3. Add automated backend and smart-contract tests, including access-control and renewal edge cases.
+4. Replace demo accounts and local JSON storage with production identity, secure storage, durable databases, backups and monitoring.
+5. Complete a formal regulatory validation before describing the product as 21 CFR Part 11 compliant.
 
 ---
 

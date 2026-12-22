@@ -147,7 +147,7 @@ export default function Verify() {
                 ) : (
                   <Check tone="neutral" label="Ledger comparison" icon={CircleDashed} head="Not checked">
                     <p>
-                      {result.ledger.reason === 'ADAPTER_NOT_CONNECTED' ? 'Team B’s blockchain adapter is not connected, so the file was compared with this application’s record only.' : 'The ledger has no confirmed record to compare against yet.'} Reported ledger status:
+                      {result.ledger.reason === 'ADAPTER_NOT_CONNECTED' ? 'The ledger adapter is not connected in this mode, so this check reflects the application record only.' : 'The ledger has no confirmed record to compare against yet.'} Reported ledger status:
                     </p>
                     <div style={{ marginTop: 6 }}>
                       <StatusChip kind="blockchain" value={result.ledger.blockchainStatus} />
@@ -155,6 +155,32 @@ export default function Verify() {
                   </Check>
                 )}
               </div>
+              {result.chainProof && (
+                <div className="stack" style={{ marginTop: 16 }}>
+                  <Notice tone="good" title="Decision integrity">
+                    The QA decision is anchored on-chain by a Keccak-256 commitment. The commitment can be checked when its associated off-chain reason and salt are available.
+                  </Notice>
+                  {result.chainProof.reasonProofStatus === 'PREIMAGE_UNAVAILABLE' && (
+                    <Notice tone="warn" title="Decision reason proof unavailable">
+                      The on-chain commitment remains, but the original off-chain reason and salt are missing and cannot be reconstructed.
+                    </Notice>
+                  )}
+                  {result.chainProof.reasonProofStatus === 'MISMATCH' && (
+                    <Notice tone="bad" title="Decision reason commitment mismatch">
+                      The available off-chain reason and salt do not match the on-chain commitment.
+                    </Notice>
+                  )}
+                  <dl className="defs">
+                    <div><dt>Supplier co-sign</dt><dd>{result.chainProof.supplierCoSigned ? `Recorded · ${result.chainProof.supplierWallet}` : 'Not co-signed'}</dd></div>
+                    <div><dt>QA signer wallet</dt><dd className="mono small">{result.chainProof.qaApproverAddress || '—'}</dd></div>
+                    <div><dt>QA timestamp (UTC)</dt><dd>{result.chainProof.qaTimestamp ? fmtDateTime(result.chainProof.qaTimestamp) : '—'}</dd></div>
+                    {result.chainProof.reasonProof && (
+                      <div className="wide"><dt>Decision commitment</dt><dd>{result.chainProof.reasonProof.verified ? 'Keccak-256 reason commitment verified' : 'Commitment mismatch'}</dd></div>
+                    )}
+                  </dl>
+                  {result.chainProof.decisionExplorerUrl && <a href={result.chainProof.decisionExplorerUrl} target="_blank" rel="noreferrer">Open QA transaction on MSTScan</a>}
+                </div>
+              )}
               <p style={{ marginTop: 14 }}>
                 <Link to={`/documents/${result.documentId}`}>Open the document record</Link>
               </p>
@@ -162,18 +188,17 @@ export default function Verify() {
           )}
         </div>
 
-        <Card title="What a match does and does not prove">
-          <div className="stack" style={{ gap: 12 }}>
-            <p>
-              <strong style={{ color: 'var(--ink)' }}>It does prove</strong> that the file in your hands is identical, byte for byte, to the file that was recorded. Change one character and the fingerprint changes.
-            </p>
-            <p>
-              <strong style={{ color: 'var(--ink)' }}>It does not prove</strong> that the issuer is genuine, or that the certificate is legally compliant. Those depend on who issued the original and on the approval, expiry and revocation results shown beside it.
-            </p>
-            <p className="muted small">That is why integrity, approval, expiry, revocation and ledger results are never combined into a single tick.</p>
-          </div>
+        <Card title="Verification summary">
+          <p>A matching SHA-256 fingerprint confirms that the supplied file matches a recorded version byte for byte. Approval, expiry, revocation and ledger results are shown separately to support a clear review.</p>
         </Card>
       </div>
+      <details className="muted small" style={{ marginTop: 16 }}>
+        <summary style={{ cursor: 'pointer', fontWeight: 650 }}>Testnet &amp; Architecture Note</summary>
+        <div style={{ padding: '8px 0' }}>
+          <p>This prototype records fingerprints and workflow transactions on MST Testnet. Signer wallets provide cryptographic transaction attribution; issuer credentials, supplier ownership and regulatory validity require their own verification.</p>
+          <p>Document files and operational metadata are stored by the local backend. This application is a demonstration workflow, not a validated electronic-record system.</p>
+        </div>
+      </details>
     </>
   );
 }

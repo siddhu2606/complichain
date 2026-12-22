@@ -61,6 +61,10 @@ export default function AuditTrail() {
         </Button>
       </PageHead>
 
+      <Notice tone="good" title="Decision integrity">
+        QA decisions are anchored on-chain by a Keccak-256 commitment. The commitment can be checked when its associated off-chain reason and salt are available.
+      </Notice>
+
       <div className="filters">
         <div className="search">
           <Search size={15} />
@@ -156,9 +160,13 @@ export default function AuditTrail() {
         </Card>
       )}
 
-      <div style={{ marginTop: 16 }}>
-        <Notice>This is the application's own log, kept in a database table. It is a useful record, but a database table can be changed by someone with enough access, so it is not tamper-proof evidence on its own.</Notice>
-      </div>
+      <details className="muted small" style={{ marginTop: 16 }}>
+        <summary style={{ cursor: 'pointer', fontWeight: 650 }}>Testnet &amp; Architecture Note</summary>
+        <div style={{ padding: '8px 0' }}>
+          <p>This timeline combines application activity with MST registry events. Where a transaction reference is available, review it on MSTScan; application metadata remains in the backend's local database.</p>
+          <p>The demo uses testnet wallets and is not a validated electronic-record system. Decision commitments can be verified only when the corresponding off-chain proof material is available.</p>
+        </div>
+      </details>
     </>
   );
 }

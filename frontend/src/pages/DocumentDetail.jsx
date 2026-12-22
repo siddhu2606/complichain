@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Ban, ChevronLeft, CircleCheck, CircleX, Download, Fingerprint, RefreshCw, Send, TriangleAlert } from 'lucide-react';
+import { BadgeCheck, Ban, ChevronLeft, CircleCheck, CircleX, Download, Fingerprint, QrCode, RefreshCw, Send, TriangleAlert } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api, IS_MOCK } from '../services/api.js';
 import { can, DOCUMENT_TYPES } from '../services/status.js';
@@ -13,7 +13,7 @@ import { actionMeta, detailLine } from '../components/events.jsx';
 const LEDGER_NOTE = {
   NOT_SUBMITTED: 'This version has not been sent to the ledger.',
   PENDING: 'Sent to the ledger. No confirmed outcome yet.',
-  REGISTERED: 'The adapter reports this fingerprint as registered.',
+  REGISTERED: 'This fingerprint is recorded in the MST registry.',
   FAILED: 'The last registration attempt failed. It can be retried safely.',
   UNKNOWN: 'The outcome of the last attempt is not known. Do not treat this as registered.',
 };
@@ -27,9 +27,26 @@ export default function DocumentDetail() {
   const [tab, setTab] = useState('history');
   const [action, setAction] = useState(null);
   const [busy, setBusy] = useState('');
+  const [qr, setQr] = useState(null);
+  const [qrError, setQrError] = useState('');
 
   const { data: doc, error, loading, reload } = useAsync(() => api.getDocument(id), [id]);
   const history = useAsync(() => api.getHistory(id), [id]);
+  useEffect(() => {
+    if (!doc || doc.approvalStatus !== 'APPROVED' || IS_MOCK) {
+      setQr(null);
+      setQrError('');
+      return;
+    }
+    setQr(null);
+    setQrError('');
+    let active = true;
+    api.getDocumentQr(id)
+      .then((value) => { if (active) setQr(value); })
+      .catch((err) => { if (active) setQrError(err.message); });
+    return () => { active = false; };
+  }, [doc && doc.approvalStatus, doc && doc.sha256Hash, id]);
+
   const refresh = () => {
     reload();
     history.reload();
@@ -43,6 +60,11 @@ export default function DocumentDetail() {
   const canSubmit = can(user, 'upload') && ['DRAFT', 'REJECTED'].includes(doc.approvalStatus);
   const canRenew = can(user, 'upload') && ['APPROVED', 'REJECTED'].includes(doc.approvalStatus);
   const canRevoke = can(user, 'revoke') && doc.approvalStatus === 'APPROVED';
+  const canCoSign = !IS_MOCK &&
+    doc.documentType === 'COA' &&
+    doc.approvalStatus === 'PENDING_APPROVAL' &&
+    !doc.supplierCoSigned &&
+    (user.role === 'SUPPLIER' || can(user, 'decide'));
   const lastDecision = doc.approvals.find((a) => a.versionNumber === doc.versionNumber);
 
   const submit = async () => {
@@ -69,6 +91,18 @@ export default function DocumentDetail() {
     setBusy('');
   };
 
+  const cosign = async () => {
+    setBusy('cosign');
+    try {
+      await api.supplierCosign(id);
+      toast('Supplier co-sign recorded on MST');
+      refresh();
+    } catch (err) {
+      toast(err.message, 'bad');
+    }
+    setBusy('');
+  };
+
   return (
     <>
       <PageHead
@@ -78,18 +112,23 @@ export default function DocumentDetail() {
           </Link>
         }
         title={doc.title}
-        subtitle={`${DOCUMENT_TYPES[doc.documentType]} · ${doc.departmentName} · Version ${doc.versionNumber}`}
+        subtitle={`${DOCUMENT_TYPES[doc.documentType]} · ${doc.departmentName} · ${doc.versionLabel || `v${doc.versionNumber}.0`}`}
       >
         <Button icon={Download} busy={busy === 'dl-current'} onClick={() => download()}>
           Download
         </Button>
-        <Link className="btn" to={`/verify?doc=${doc.id}`}>
+        <Link className="btn" to={`/verify-record?doc=${doc.id}`}>
           <Fingerprint size={15} /> Verify a file
         </Link>
         {canRenew && (
           <Link className="btn" to={`/documents/new?renew=${doc.id}`}>
             <RefreshCw size={15} /> Renew
           </Link>
+        )}
+        {canCoSign && (
+          <Button icon={BadgeCheck} busy={busy === 'cosign'} onClick={cosign}>
+            Simulate Supplier Co-Sign
+          </Button>
         )}
         {canSubmit && (
           <Button variant="primary" icon={Send} busy={busy === 'submit'} onClick={submit}>
@@ -119,6 +158,34 @@ export default function DocumentDetail() {
             {doc.attention.reasons.join('. ')}.
           </Notice>
         )}
+        {doc.documentType === 'COA' && doc.supplierCoSigned && (
+          <Notice tone="good" icon={BadgeCheck} title="Supplier Co-Sign Recorded on MST">
+            Wallet {doc.supplierWallet || doc.entityAddress || '—'} recorded a co-sign for this CoA.
+            {doc.supplierTxHash && <> <a href={doc.supplierExplorerUrl || `https://testnet.mstscan.com/tx/${doc.supplierTxHash}`} target="_blank" rel="noreferrer">View co-sign transaction</a>.</>}
+          </Notice>
+        )}
+        {doc.approvalStatus === 'APPROVED' && (
+          <Card title="QR verification" subtitle="Inspectors can scan this code to open the public, no-login hash verification page.">
+            {qrError ? (
+              <Notice tone="bad">{qrError}</Notice>
+            ) : !qr ? (
+              <span className="muted small">Preparing verification code…</span>
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' }}>
+                <img src={qr.dataUrl} alt="QR code for public document verification" width="180" height="180" />
+                <div className="stack" style={{ gap: 8 }}>
+                  <span className="mono small">{doc.sha256Hash}</span>
+                  <a className="btn" href={qr.dataUrl} download={`complichain-${doc.id}-verification-qr.png`}>
+                    <Download size={15} /> Download verification QR
+                  </a>
+                  <a href={qr.url} target="_blank" rel="noreferrer">
+                    <QrCode size={14} /> Open mobile verification link
+                  </a>
+                </div>
+              </div>
+            )}
+          </Card>
+        )}
         {lastDecision && lastDecision.decision !== 'APPROVED' && lastDecision.comments && (
           <Notice tone={lastDecision.decision === 'REJECTED' ? 'bad' : 'warn'} title={`${lastDecision.decision === 'REJECTED' ? 'Rejected' : 'Revoked'} by ${lastDecision.approverName}:`}>
             {lastDecision.comments}
@@ -141,7 +208,7 @@ export default function DocumentDetail() {
             <StatusChip kind="blockchain" value={doc.blockchainStatus} large />
             <div className="d">
               {LEDGER_NOTE[doc.blockchainStatus]}
-              {IS_MOCK && ' (Sample value; Team B’s adapter is not connected.)'}
+              {IS_MOCK && ' (Sample ledger value in mock mode.)'}
             </div>
           </div>
         </div>
@@ -157,6 +224,20 @@ export default function DocumentDetail() {
                 <div>
                   <dt>Issuer organisation ID</dt>
                   <dd className="mono">{doc.issuerOrgId}</dd>
+                </div>
+                <div>
+                  <dt>Supplier/entity wallet</dt>
+                  <dd className="mono">{doc.entityAddress || '—'}</dd>
+                </div>
+                {doc.documentType === 'COA' && (
+                  <div>
+                    <dt>Supplier co-sign wallet</dt>
+                    <dd className="mono">{doc.supplierWallet || 'Not co-signed'}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>Batch / license / record ID</dt>
+                  <dd>{doc.batchId || '—'}</dd>
                 </div>
                 <div>
                   <dt>Issue date</dt>
@@ -188,6 +269,14 @@ export default function DocumentDetail() {
                   <dt>Document ID</dt>
                   <dd className="mono">{doc.id}</dd>
                 </div>
+                {doc.explorerUrl && (
+                  <div className="wide">
+                    <dt>Latest MST transaction</dt>
+                    <dd>
+                      <a href={doc.explorerUrl} target="_blank" rel="noreferrer">{doc.txHash}</a>
+                    </dd>
+                  </div>
+                )}
               </dl>
             </Card>
 
@@ -233,7 +322,7 @@ export default function DocumentDetail() {
                         })}
                       </ol>
                       <p className="muted small" style={{ marginTop: 14 }}>
-                        Entries are labelled by where they come from. Application entries are this system's own log; ledger entries are supplied by Team B's adapter.
+                        Entries are labelled by where they come from. Application entries are this system's own log; ledger entries link to MST transactions.
                       </p>
                     </>
                   ))}
@@ -330,6 +419,14 @@ export default function DocumentDetail() {
           </Card>
         </div>
       </div>
+
+      <details className="muted small" style={{ marginTop: 16 }}>
+        <summary style={{ cursor: 'pointer', fontWeight: 650 }}>Testnet &amp; Architecture Note</summary>
+        <div style={{ padding: '8px 0' }}>
+          <p>Transactions show which wallet signed a registry action. Demo wallets are managed by the backend; wallet attribution alone does not establish a person's identity or independently verify a supplier organization.</p>
+          <p>CompliChain stores document files and operational metadata locally. This prototype demonstrates a workflow and is not a validated Part 11 electronic-record system.</p>
+        </div>
+      </details>
 
       <DecisionModal
         action={action}

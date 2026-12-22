@@ -23,6 +23,7 @@ const USERS = [
   ['priya', 'Priya Nair', 'DEPARTMENT_USER', 'qa'],
   ['arjun', 'Arjun Verma', 'DEPARTMENT_USER', 'ehs'],
   ['kabir', 'Kabir Shah', 'AUDITOR', 'fin'],
+  ['deccan-supplier', 'Deccan Fine Chemicals Ltd.', 'SUPPLIER', 'scm', 'lab@deccanfinechem.demo'],
 ];
 
 const ISSUERS = {
@@ -129,11 +130,11 @@ export async function buildSeed(now = new Date()) {
   const departments = DEPTS.map(([key, name]) => ({ id: uuid(), key, name }));
   const deptId = (key) => departments.find((d) => d.key === key).id;
 
-  const users = USERS.map(([key, name, role, dept]) => ({
+  const users = USERS.map(([key, name, role, dept, email]) => ({
     id: uuid(),
     key,
     name,
-    email: `${name.toLowerCase().replace(' ', '.')}@complichain.demo`,
+    email: email || `${name.toLowerCase().replace(' ', '.')}@complichain.demo`,
     role,
     departmentId: deptId(dept),
     isActive: true,
