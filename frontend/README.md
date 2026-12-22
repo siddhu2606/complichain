@@ -1,6 +1,6 @@
-# CompliChain frontend (Team A)
+# CompliChain frontend — Pharmaceutical & Life Sciences
 
-React dashboard for the Enterprise Compliance Management Platform: documents, expiry and renewal tracking, approval workflow, file verification, audit trail and reports.
+React dashboard for pharmaceutical quality and compliance records: CoAs, GMP certificates, SOPs, CAPA records, expiry and renewal tracking, QA decisions, file verification and audit history.
 
 ## Run it
 
@@ -23,16 +23,16 @@ Open http://localhost:5173. Pick a demo account on the sign-in page (password `d
 
 ## Mock mode and live mode
 
-The app runs without a backend. `src/services/mockApi.js` stands in for the Express + PostgreSQL backend and keeps demo data in the browser's localStorage ("Reset demo data" in the sidebar restores it).
+The app runs without a backend. `src/services/mockApi.js` keeps demo data in the browser's localStorage ("Reset demo data" in the sidebar restores it).
 
-To point it at the real backend, copy `.env.example` to `.env.local` and set:
+To connect it to the Express API in `../backend`, copy `.env.example` to `.env.local` and set:
 
 ```
 VITE_API_MODE=live
 VITE_API_BASE_URL=http://localhost:4000/api/v1
 ```
 
-`src/services/httpApi.js` is the REST client. Pages only import `src/services/api.js`, so nothing else changes.
+`src/services/httpApi.js` is the REST client. Pages only import `src/services/api.js`, so nothing else changes. The backend persists metadata in `backend/db.json`, files in `backend/uploads/`, and sends signed registry transactions from the server. Never put the MST private key in frontend environment variables.
 
 ## Structure
 
@@ -48,42 +48,11 @@ src/
 
 ## Endpoints the frontend calls
 
-From the rulebook (section 8): `POST /auth/login`, `GET /documents`, `POST /documents`, `GET /documents/:id`, `POST /documents/:id/approve`, `POST /documents/:id/reject`, `POST /documents/:id/verify`, `GET /documents/:id/history`, `GET /dashboard`, `GET /audit-events`.
+The live API implements the routes used by `httpApi.js`: authentication and session restoration, department/document listing and filters, uploads, submit/approve/reject/revoke, renewals, document detail/history/download, verification, dashboard, reminders and audit events. See [`../backend/README.md`](../backend/README.md) for setup and schemas.
 
-Not in the rulebook yet, but the UI needs them. Add them to `docs/API-CONTRACT.md` or tell us to change the UI:
+The backend records file hashes and decisions directly on the MST testnet. Public verification is available at `POST /api/v1/documents/verify`; it accepts a file and does not require a CompliChain session. The browser never receives the MST private key.
 
-| Endpoint | Why |
-|---|---|
-| `GET /auth/me` | Restore the session after a page reload |
-| `GET /departments` | Fill the department filters |
-| `POST /documents/:id/submit` | Move a draft or rejected document to PENDING_APPROVAL |
-| `POST /documents/:id/versions` | Renewal: new version linked to the previous one, old hash kept |
-| `POST /documents/:id/revoke` | Set REVOKED with a reason |
-| `GET /documents/:id/file?versionId=` | Authorised download |
-| `GET /renewals` | Documents with their reminder schedule |
-
-Response shapes are whatever `mockApi.js` returns; JSON fields are camelCase (`approvalStatus`, `blockchainStatus`, `sha256Hash`, `expiryDate`).
-
-## For Team B (blockchain adapter)
-
-Team A does not build the blockchain integration. The dashboard only displays what the backend passes on from your adapter. The browser never talks to Fabric or to the adapter.
-
-Where your data shows up:
-
-| Screen | What it shows | Field it reads |
-|---|---|---|
-| Dashboard, "Status breakdown" | Count per ledger status | `GET /dashboard` -> `blockchain: { NOT_SUBMITTED, PENDING, REGISTERED, FAILED, UNKNOWN }` |
-| Documents list, document page, reports | Ledger chip per document | `blockchainStatus` on each document |
-| Document page, History tab | Ledger entries next to application entries, each tagged with its source | `GET /documents/:id/history` -> items with `source: "LEDGER"`, `action`, `timestamp`, `details.transactionId` |
-| Verify a file | "Ledger comparison" result | `POST /documents/:id/verify` -> `ledger: { compared: true, match: true/false, transactionId }` |
-
-Until the adapter is connected, verification returns `ledger: { compared: false, reason: "ADAPTER_NOT_CONNECTED" }` and the UI says "Not checked". New uploads stay `NOT_SUBMITTED`. The ledger values in the demo data are samples and are labelled as such.
-
-Rules the UI follows, so the adapter's answers need to support them:
-
-- Approval, expiry and ledger status are three separate fields and are never merged.
-- Only `REGISTERED` is shown as confirmed. `PENDING`, `FAILED` and `UNKNOWN` are never shown as success.
-- A hash match is described as "this file is unchanged", not as proof that the issuer is genuine.
+Approval, expiry and registry status remain separate. A registered hash establishes file integrity against the registry; it does not prove that the issuer is genuine or that the record meets regulatory requirements. This project is a prototype, not a validated 21 CFR Part 11 system.
 
 ## Colours
 

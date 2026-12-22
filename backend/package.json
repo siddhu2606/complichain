@@ -1,0 +1,25 @@
+{
+  "name": "complichain-pharma-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "wallet": "node generate-wallet.js",
+    "deploy": "node deploy.js",
+    "seed:pharma": "node seed-pharma-demo.js",
+    "restore:pharma": "node restore-pharma-demo.js",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "ethers": "^6.15.0",
+    "express": "^4.21.2",
+    "multer": "^2.0.2",
+    "qrcode": "^1.5.4",
+    "solc": "^0.8.30"
+  }
+}

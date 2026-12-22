@@ -2,7 +2,7 @@
 // Same function names and response shapes as httpApi.js, so pages never know
 // which one they are talking to. State is kept in localStorage.
 //
-// Not included on purpose: the blockchain adapter. That is Team B's part.
+// Not included on purpose: live blockchain transactions. The backend handles those.
 // blockchainStatus is stored and displayed, but nothing here registers or
 // compares anything on a ledger — new uploads stay NOT_SUBMITTED.
 
@@ -172,7 +172,7 @@ function attentionFor(doc) {
   const live = doc.approvalStatus === 'APPROVED' || doc.approvalStatus === 'PENDING_APPROVAL';
 
   if (live && d !== null && d < 0) raise('HIGH', `Expired ${-d} day${d === -1 ? '' : 's'} ago and no renewal has been uploaded`);
-  else if (doc.approvalStatus === 'APPROVED' && d !== null && d <= 7) raise('HIGH', `Expires ${d === 0 ? 'today' : `in ${d} day${d === 1 ? '' : 's'}`} and no renewal has been uploaded`);
+  else if (doc.approvalStatus === 'APPROVED' && d !== null && d <= 14) raise('HIGH', `Expires ${d === 0 ? 'today' : `in ${d} day${d === 1 ? '' : 's'}`} and no renewal has been uploaded`);
   else if (doc.approvalStatus === 'APPROVED' && d !== null && d <= 30) raise('MEDIUM', `Expires in ${d} days and no renewal has been uploaded`);
 
   if (doc.approvalStatus === 'PENDING_APPROVAL' && doc.submittedAt) {
@@ -288,7 +288,7 @@ export const mockApi = {
   },
 
   /** POST /documents — also used for renewals when `renewOf` is set (new version, old hash kept). */
-  async uploadDocument({ file, title, documentType, departmentId, issuerOrgId, issuerName, issueDate, expiryDate, submit, renewOf }) {
+  async uploadDocument({ file, title, documentType, departmentId, issuerOrgId, issuerName, batchId, entityAddress, issueDate, expiryDate, submit, renewOf }) {
     await load();
     const user = currentUser();
     requireRole(user, 'upload', 'Your role cannot upload documents.');
@@ -325,6 +325,8 @@ export const mockApi = {
         departmentId: dept,
         issuerOrgId: issuerOrgId || `org-${(issuerName || 'unknown').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
         issuerName: (issuerName || '').trim(),
+        batchId: (batchId || '').trim(),
+        entityAddress: (entityAddress || '').trim(),
         uploadedBy: user.id,
         createdAt: now,
       };
@@ -358,8 +360,10 @@ export const mockApi = {
       expiryDate,
       fileName: file.name,
       fileSize: file.size,
+      entityAddress: (entityAddress || doc.entityAddress || '').trim(),
+      batchId: (batchId || doc.batchId || '').trim(),
       approvalStatus: toApproval ? 'PENDING_APPROVAL' : 'DRAFT',
-      blockchainStatus: 'NOT_SUBMITTED', // a new fingerprint has not been registered by Team B's adapter
+      blockchainStatus: 'NOT_SUBMITTED', // mock uploads do not write to the MST registry
       submittedAt: toApproval ? now : null,
     });
     audit(user.id, renewOf ? 'DOCUMENT_RENEWED' : 'DOCUMENT_UPLOADED', doc.id, { version: versionNumber, fileName: file.name, fileType: kind, sha256: sha256Hash }, correlationId);
@@ -387,26 +391,35 @@ export const mockApi = {
     return view(doc);
   },
 
-  async approveDocument(id, comments = '') {
+  async approveDocument(id, signature = {}) {
     await load();
     await wait(220);
     const user = currentUser();
     requireRole(user, 'decide', 'Only compliance officers and administrators can approve documents.');
+    const { reason = '', confirmPassword = '' } = typeof signature === 'string' ? { reason: signature } : signature;
+    if (!confirmPassword || confirmPassword !== DEMO_PASSWORD) {
+      throw new ApiError(401, 'REAUTHENTICATION_FAILED', 'Re-enter the correct password to sign this decision.');
+    }
     const doc = getDocOr404(user, id);
     if (doc.approvalStatus !== 'PENDING_APPROVAL') throw new ApiError(409, 'INVALID_STATE', 'This document is no longer waiting for approval.');
     if (doc.uploadedBy === user.id) throw new ApiError(403, 'SELF_APPROVAL', 'You uploaded this document, so someone else has to approve it.');
+    if (!reason.trim()) throw new ApiError(400, 'REASON_REQUIRED', 'A reason or approval basis is required when approving.');
     doc.approvalStatus = 'APPROVED';
-    state.approvals.push({ id: uuid(), documentId: id, versionNumber: doc.versionNumber, approverId: user.id, decision: 'APPROVED', comments: comments.trim(), decidedAt: new Date().toISOString() });
-    audit(user.id, 'DOCUMENT_APPROVED', id, { version: doc.versionNumber, comments: comments.trim() || undefined });
+    state.approvals.push({ id: uuid(), documentId: id, versionNumber: doc.versionNumber, approverId: user.id, decision: 'APPROVED', comments: reason.trim(), decidedAt: new Date().toISOString() });
+    audit(user.id, 'DOCUMENT_APPROVED', id, { version: doc.versionNumber });
     persist();
     return view(doc);
   },
 
-  async rejectDocument(id, reason) {
+  async rejectDocument(id, signature = {}) {
     await load();
     await wait(220);
     const user = currentUser();
     requireRole(user, 'decide', 'Only compliance officers and administrators can reject documents.');
+    const { reason = '', confirmPassword = '' } = typeof signature === 'string' ? { reason: signature } : signature;
+    if (!confirmPassword || confirmPassword !== DEMO_PASSWORD) {
+      throw new ApiError(401, 'REAUTHENTICATION_FAILED', 'Re-enter the correct password to sign this decision.');
+    }
     const doc = getDocOr404(user, id);
     if (doc.approvalStatus !== 'PENDING_APPROVAL') throw new ApiError(409, 'INVALID_STATE', 'This document is no longer waiting for approval.');
     if (!reason || !reason.trim()) throw new ApiError(400, 'REASON_REQUIRED', 'A reason is required when rejecting.');
@@ -418,11 +431,15 @@ export const mockApi = {
     return view(doc);
   },
 
-  async revokeDocument(id, reason) {
+  async revokeDocument(id, signature = {}) {
     await load();
     await wait(220);
     const user = currentUser();
     requireRole(user, 'revoke', 'Only compliance officers and administrators can revoke documents.');
+    const { reason = '', confirmPassword = '' } = typeof signature === 'string' ? { reason: signature } : signature;
+    if (!confirmPassword || confirmPassword !== DEMO_PASSWORD) {
+      throw new ApiError(401, 'REAUTHENTICATION_FAILED', 'Re-enter the correct password to sign this decision.');
+    }
     const doc = getDocOr404(user, id);
     if (doc.approvalStatus !== 'APPROVED') throw new ApiError(409, 'INVALID_STATE', 'Only approved documents can be revoked.');
     if (!reason || !reason.trim()) throw new ApiError(400, 'REASON_REQUIRED', 'A reason is required when revoking.');

@@ -10,6 +10,7 @@ import DocumentDetail from './pages/DocumentDetail.jsx';
 import Approvals from './pages/Approvals.jsx';
 import Renewals from './pages/Renewals.jsx';
 import Verify from './pages/Verify.jsx';
+import PublicVerify from './pages/PublicVerify.jsx';
 import AuditTrail from './pages/AuditTrail.jsx';
 import Reports from './pages/Reports.jsx';
 
@@ -40,6 +41,7 @@ export default function App() {
                 </Gate>
               }
             />
+            <Route path="/verify" element={<PublicVerify />} />
             <Route element={<Protected />}>
               <Route index element={<Dashboard />} />
               <Route path="documents" element={<Documents />} />
@@ -47,7 +49,7 @@ export default function App() {
               <Route path="documents/:id" element={<DocumentDetail />} />
               <Route path="approvals" element={<Approvals />} />
               <Route path="renewals" element={<Renewals />} />
-              <Route path="verify" element={<Verify />} />
+              <Route path="verify-record" element={<Verify />} />
               <Route path="audit" element={<AuditTrail />} />
               <Route path="reports" element={<Reports />} />
               <Route path="*" element={<Navigate to="/" replace />} />

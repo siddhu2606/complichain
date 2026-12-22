@@ -11,7 +11,7 @@ export const APPROVAL_STATUS = {
   REVOKED: { label: 'Revoked', tone: 'dim' },
 };
 
-// Reported by Team B's blockchain adapter. Team A only displays it.
+// The client displays the MST registry status returned by the backend.
 export const BLOCKCHAIN_STATUS = {
   NOT_SUBMITTED: { label: 'Not submitted', tone: 'neutral' },
   PENDING: { label: 'Pending', tone: 'warn' },
@@ -39,6 +39,10 @@ export const DOCUMENT_TYPES = {
   AUDIT_REPORT: 'Audit report',
   REGULATORY_APPROVAL: 'Regulatory approval',
   POLICY: 'Policy',
+  COA: 'Certificate of Analysis (CoA)',
+  GMP: 'GMP certificate or license',
+  SOP: 'Standard Operating Procedure (SOP)',
+  CAPA: 'Corrective and Preventive Action (CAPA)',
 };
 
 export const ROLES = {
@@ -46,12 +50,13 @@ export const ROLES = {
   COMPLIANCE_OFFICER: 'Compliance officer',
   DEPARTMENT_USER: 'Department user',
   AUDITOR: 'Auditor',
+  SUPPLIER: 'External supplier / laboratory',
 };
 
 // UI-side permission map. The backend is the real gate (rulebook section 12);
 // this only decides which buttons to show.
 const PERMISSIONS = {
-  upload: ['ADMIN', 'COMPLIANCE_OFFICER', 'DEPARTMENT_USER'],
+  upload: ['ADMIN', 'COMPLIANCE_OFFICER', 'DEPARTMENT_USER', 'SUPPLIER'],
   decide: ['ADMIN', 'COMPLIANCE_OFFICER'],
   revoke: ['ADMIN', 'COMPLIANCE_OFFICER'],
   viewAudit: ['ADMIN', 'COMPLIANCE_OFFICER', 'AUDITOR'],

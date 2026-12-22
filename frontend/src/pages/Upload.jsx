@@ -19,7 +19,7 @@ export default function Upload() {
   const depts = useAsync(() => api.listDepartments(), []);
   const original = useAsync(() => (renewId ? api.getDocument(renewId) : Promise.resolve(null)), [renewId]);
 
-  const [form, setForm] = useState({ title: '', documentType: 'CERTIFICATION', departmentId: '', issuerName: '', issueDate: '', expiryDate: '' });
+  const [form, setForm] = useState({ title: '', documentType: 'CERTIFICATION', departmentId: '', issuerName: '', batchId: '', entityAddress: '', issueDate: '', expiryDate: '' });
   const [file, setFile] = useState(null);
   const [errors, setErrors] = useState({});
   const [failure, setFailure] = useState('');
@@ -84,7 +84,7 @@ export default function Upload() {
           </Link>
         }
         title={renewId ? 'Renew document' : 'Upload document'}
-        subtitle={renewId ? `Add the renewed file as version ${doc.versionNumber + 1}. The current version and its fingerprint stay on record.` : 'Add a certificate, licence, audit report, approval or policy and send it for review.'}
+        subtitle={renewId ? `Add the renewed file as version ${doc.versionNumber + 1}. The current version and its fingerprint stay on record.` : 'Add a CoA, GMP certificate, SOP, CAPA record or regulatory license for QA review.'}
       />
 
       <div className="grid g-side">
@@ -129,6 +129,12 @@ export default function Upload() {
                   <Field label="Issued by" htmlFor="issuer" error={errors.issuerName} className="wide">
                     <input id="issuer" className="input" value={form.issuerName} onChange={change('issuerName')} placeholder="Certification body or authority" />
                   </Field>
+                  <Field label="Batch / license / record ID" htmlFor="batch-id">
+                    <input id="batch-id" className="input" value={form.batchId} onChange={change('batchId')} placeholder="e.g. batch number, license number or SOP ID" />
+                  </Field>
+                  <Field label="Supplier/entity wallet address" htmlFor="entity-address" className="wide" hint="Optional. If omitted, the registry wallet is used. A supplier's wallet lets external reviewers identify the submitting entity.">
+                    <input id="entity-address" className="input mono" value={form.entityAddress} onChange={change('entityAddress')} placeholder="0x..." autoComplete="off" />
+                  </Field>
                 </>
               )}
               <Field label="Issue date" htmlFor="issue" error={errors.issueDate}>
@@ -167,8 +173,8 @@ export default function Upload() {
               <div className="when">Someone other than the uploader decides. A rejection always carries a reason.</div>
             </li>
             <li className="ledger">
-              <div className="what">Ledger registration</div>
-              <div className="when">Handled by Team B's blockchain adapter. Until it reports back, the ledger status reads “Not submitted”.</div>
+              <div className="what">MST registry transaction</div>
+              <div className="when">The file fingerprint is recorded on MST. QA decisions and renewals are recorded as separate signed transactions.</div>
             </li>
           </ol>
         </Card>

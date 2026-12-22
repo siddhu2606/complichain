@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Bell, CalendarClock, CalendarX, ChartColumn, CircleCheck, CloudUpload, Files, Hourglass, Info, Table2, TriangleAlert } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
-import { api, IS_MOCK } from '../services/api.js';
-import { can, DOCUMENT_TYPES, STATUS_SETS } from '../services/status.js';
+import { api } from '../services/api.js';
+import { can, DOCUMENT_TYPES } from '../services/status.js';
 import { fmtDateTime, pct, relDays, timeAgo } from '../services/format.js';
-import { Button, Card, Empty, ErrorState, Notice, PageHead, Spinner, Toggle, useAsync } from '../components/ui.jsx';
+import { Button, Card, Empty, ErrorState, PageHead, Spinner, Toggle, useAsync } from '../components/ui.jsx';
 import ExpiryChart, { ExpiryTable } from '../components/ExpiryChart.jsx';
 import { actionMeta } from '../components/events.jsx';
 
@@ -31,33 +31,6 @@ function Tile({ to, icon: Icon, tone: t = '', label, value, foot }) {
   );
 }
 
-function SegBlock({ title, hint, kind, counts, linkFor }) {
-  const meta = STATUS_SETS[kind];
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  const summary = Object.keys(meta)
-    .map((k) => `${meta[k].label} ${counts[k]}`)
-    .join(', ');
-  return (
-    <div className="seg-block">
-      <div className="seg-title">
-        <strong>{title}</strong>
-        <span>{hint}</span>
-      </div>
-      <div className="seg" role="img" aria-label={`${title}: ${summary}`}>
-        {total === 0 ? <i className="m-neutral" style={{ flexGrow: 1 }} /> : Object.keys(meta).map((k) => (counts[k] > 0 ? <i key={k} className={`m-${meta[k].tone}`} style={{ flexGrow: counts[k] }} title={`${meta[k].label}: ${counts[k]}`} /> : null))}
-      </div>
-      <div className="seg-legend">
-        {Object.keys(meta).map((k) => (
-          <Link key={k} to={linkFor(k)}>
-            <i className={`swatch m-${meta[k].tone}`} />
-            {meta[k].label} <strong className="num">{counts[k]}</strong>
-          </Link>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export default function Dashboard() {
   const { user } = useAuth();
   const location = useLocation();
@@ -78,9 +51,6 @@ export default function Dashboard() {
 
   const head = (
     <PageHead title={`${greeting()}, ${user.name.split(' ')[0]}`} subtitle={allDepts ? 'Compliance position across every department, as of now.' : `Compliance position for ${user.departmentName}, as of now.`}>
-      <Link to="/reports" className="btn">
-        <ChartColumn size={15} /> Reports
-      </Link>
       {can(user, 'upload') && (
         <Link to="/documents/new" className="btn primary">
           <CloudUpload size={15} /> Upload document
@@ -92,7 +62,7 @@ export default function Dashboard() {
   if (!data && loading) return <>{head}<Spinner /></>;
   if (!data && error) return <>{head}<ErrorState error={error} onRetry={reload} /></>;
 
-  const { totals, approval, blockchain, expiry } = data;
+  const { totals, approval, expiry } = data;
   const ready = pct(totals.auditReady, totals.documents);
   const approvedExpired = approval.APPROVED - totals.auditReady;
   const gaps = [
@@ -221,45 +191,6 @@ export default function Dashboard() {
                   </li>
                 )}
               </ul>
-            )}
-          </Card>
-        </div>
-
-        <div className="grid g-2" style={{ marginBottom: 16 }}>
-          <Card title="Status breakdown" subtitle="Three separate statuses. They are never merged into one.">
-            <SegBlock title="Approval" hint="decided by reviewers" kind="approval" counts={approval} linkFor={(k) => docsLink({ approvalStatus: k })} />
-            <SegBlock title="Expiry" hint="derived from the expiry date" kind="expiry" counts={expiry} linkFor={(k) => docsLink({ expiryState: k })} />
-            <SegBlock title="Ledger registration" hint="reported by Team B's blockchain adapter" kind="blockchain" counts={blockchain} linkFor={(k) => docsLink({ blockchainStatus: k })} />
-            {IS_MOCK && (
-              <div style={{ marginTop: 14 }}>
-                <Notice>Ledger values shown here are sample data. This dashboard only displays what the adapter reports; it does not register or check anything on the ledger itself.</Notice>
-              </div>
-            )}
-          </Card>
-
-          <Card title="Readiness by department" subtitle="Share of each department's documents that are approved and not expired" fill>
-            {data.departments.length === 0 ? (
-              <Empty icon={Files} title="No documents in this view" />
-            ) : (
-              <div className="meter-list fill">
-                {data.departments.map((d) => {
-                  const p = pct(d.auditReady, d.total);
-                  return (
-                    <div className="meter-row" key={d.id}>
-                      <Link className="name" to={docsLink({ departmentId: d.id })} title={d.name}>
-                        <span>{d.name}</span>
-                        <span className="sub">{[[d.pending, 'pending'], [d.expiring, 'expiring'], [d.expired, 'expired']].filter(([n]) => n > 0).map(([n, t]) => `${n} ${t}`).join(' · ') || 'Nothing outstanding'}</span>
-                      </Link>
-                      <div className={`meter ${tone(p)}`} role="img" aria-label={`${d.name}: ${p}% audit-ready`}>
-                        <i style={{ width: `${p}%` }} />
-                      </div>
-                      <span className="fig num">
-                        <strong>{p}%</strong> · {d.auditReady} of {d.total}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
             )}
           </Card>
         </div>

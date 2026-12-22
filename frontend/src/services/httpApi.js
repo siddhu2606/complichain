@@ -1,9 +1,6 @@
 // REST client for the real Team A backend. Same surface as mockApi.js.
-// Endpoints follow rulebook section 8; the few marked "proposed" are not in the
-// rulebook's list yet and need to be added to docs/API-CONTRACT.md.
-//
-// The browser only ever talks to this backend. It never calls Fabric or
-// Team B's adapter directly and holds no blockchain credentials.
+// The browser only talks to the CompliChain API. MST RPC credentials and
+// registry transactions stay on the backend, never in the browser.
 
 import { ApiError } from './mockApi.js';
 
@@ -68,7 +65,10 @@ export const httpApi = {
     }
     return out;
   },
-  me: () => request('GET', '/auth/me'), // proposed
+  async me() {
+    if (!token()) return null;
+    return request('GET', '/auth/me');
+  },
   async logout() {
     try {
       sessionStorage.removeItem(TOKEN_KEY);
@@ -86,9 +86,13 @@ export const httpApi = {
       ? request('POST', `/documents/${renewOf}/versions`, { form: documentForm(fields) }) // proposed: renewal = new version
       : request('POST', '/documents', { form: documentForm(fields) }),
   submitDocument: (id) => request('POST', `/documents/${id}/submit`), // proposed
-  approveDocument: (id, comments) => request('POST', `/documents/${id}/approve`, { body: { comments } }),
-  rejectDocument: (id, reason) => request('POST', `/documents/${id}/reject`, { body: { reason } }),
-  revokeDocument: (id, reason) => request('POST', `/documents/${id}/revoke`, { body: { reason } }), // proposed
+  approveDocument: (id, signature) => request('POST', `/documents/${id}/approve`, { body: signature }),
+  rejectDocument: (id, signature) => request('POST', `/documents/${id}/reject`, { body: signature }),
+  revokeDocument: (id, signature) => request('POST', `/documents/${id}/revoke`, { body: signature }),
+  supplierCosign: (id) => request('POST', `/documents/${id}/supplier-cosign`),
+  getDocumentQr: (id) => request('GET', `/documents/${id}/qr`),
+  publicVerifyByHash: (hash) => request('GET', `/documents/verify-hash/${encodeURIComponent(hash)}`),
+  publicVerifyFile: (file) => request('POST', '/documents/verify', { form: documentForm({ file }) }),
   verifyDocument: (id, file) => request('POST', `/documents/${id}/verify`, { form: documentForm({ file }) }),
   getHistory: (id) => request('GET', `/documents/${id}/history`),
   async downloadDocument(id, versionId) {

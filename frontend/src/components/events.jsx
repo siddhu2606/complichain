@@ -7,6 +7,7 @@ const ACTIONS = {
   DOCUMENT_RENEWED: { verb: 'uploaded a renewal of', label: 'Renewal uploaded', icon: RefreshCw },
   DOCUMENT_SUBMITTED: { verb: 'submitted for approval', label: 'Submitted for approval', icon: Send },
   DOCUMENT_APPROVED: { verb: 'approved', label: 'Approved', icon: CircleCheck },
+  SUPPLIER_COSIGNED: { verb: 'co-signed as supplier for', label: 'Supplier Co-Signed', icon: CircleCheck },
   DOCUMENT_REJECTED: { verb: 'rejected', label: 'Rejected', icon: CircleX, tone: 'bad' },
   DOCUMENT_REVOKED: { verb: 'revoked', label: 'Revoked', icon: Ban, tone: 'dim' },
   DOCUMENT_VERIFIED: { verb: 'verified a file against', label: 'File verified', icon: Fingerprint },

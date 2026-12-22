@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarClock, ChartColumn, ClipboardCheck, Files, Fingerprint, LayoutDashboard, LogOut, Menu, RotateCcw, ScrollText, ShieldCheck } from 'lucide-react';
+import { CalendarClock, ChartColumn, ClipboardCheck, Files, Fingerprint, LayoutDashboard, LogOut, Menu, RotateCcw, ScrollText, ShieldCheck, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api, IS_MOCK } from '../services/api.js';
 import { can, ROLES } from '../services/status.js';
@@ -16,7 +16,7 @@ export function Brand() {
         <div className="brand-name">
           Compli<span>Chain</span>
         </div>
-        <div className="brand-sub">Enterprise compliance</div>
+        <div className="brand-sub">Pharma quality &amp; compliance</div>
       </div>
     </div>
   );
@@ -51,6 +51,9 @@ export default function Layout() {
     navigate('/', { replace: true, state: { reset: Date.now() } });
   };
 
+  const signInPath = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/login` || '/login';
+  const openSignInTab = () => window.open(signInPath, '_blank', 'noopener,noreferrer');
+
   return (
     <div className="shell">
       {open && <div className="scrim" onClick={() => setOpen(false)} />}
@@ -74,7 +77,7 @@ export default function Layout() {
             <CalendarClock size={17} /> Expiry &amp; renewals
             {counts.renewalsDue > 0 && <span className="count">{counts.renewalsDue}</span>}
           </NavLink>
-          <NavLink to="/verify">
+          <NavLink to="/verify-record">
             <Fingerprint size={17} /> Verify a file
           </NavLink>
 
@@ -92,7 +95,7 @@ export default function Layout() {
         <div className="sidebar-foot">
           {IS_MOCK ? (
             <>
-              Running on demo data stored in this browser. No backend or ledger is connected.
+              Running on demo data stored in this browser. The MST registry is not connected.
               <Button size="sm" icon={RotateCcw} onClick={reset}>
                 Reset demo data
               </Button>
@@ -108,9 +111,9 @@ export default function Layout() {
           <Button className="menu-btn" variant="ghost" icon={Menu} onClick={() => setOpen(true)} aria-label="Open menu" />
           <span className="spacer" />
           {IS_MOCK && (
-            <span className="mode-pill" title="Demo data. Ledger values are samples until Team B's adapter is connected.">
+            <span className="mode-pill" title="Demo data. Registry values are samples in mock mode.">
               <i />
-              <span>Demo data · ledger adapter not connected</span>
+              <span>Demo data · MST registry not connected</span>
             </span>
           )}
           <div className="user-chip">
@@ -121,6 +124,9 @@ export default function Layout() {
                 {ROLES[user.role]} · {user.departmentName}
               </span>
             </div>
+            <Button size="sm" variant="ghost" icon={UserPlus} onClick={openSignInTab} aria-label="Open a separate sign-in tab" title="Sign in as another person in a separate tab">
+              New user tab
+            </Button>
             <Button variant="ghost" icon={LogOut} onClick={logout} aria-label="Sign out" title="Sign out" />
           </div>
         </header>

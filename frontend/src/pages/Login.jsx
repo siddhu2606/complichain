@@ -14,6 +14,15 @@ const PILLARS = [
   [Fingerprint, 'Verifiable evidence', 'Each file carries a SHA-256 fingerprint you can check at any time.'],
 ];
 
+const LIVE_DEMO_ACCOUNTS = [
+  { id: 'ananya', name: 'Ananya Rao', email: 'ananya.rao@complichain.demo', role: 'COMPLIANCE_OFFICER', departmentName: 'Regulatory Affairs' },
+  { id: 'rohan', name: 'Rohan Mehta', email: 'rohan.mehta@complichain.demo', role: 'ADMIN', departmentName: 'IT & Information Security' },
+  { id: 'priya', name: 'Priya Nair', email: 'priya.nair@complichain.demo', role: 'DEPARTMENT_USER', departmentName: 'Quality Assurance' },
+  { id: 'arjun', name: 'Arjun Verma', email: 'arjun.verma@complichain.demo', role: 'DEPARTMENT_USER', departmentName: 'Environment, Health & Safety' },
+  { id: 'kabir', name: 'Kabir Shah', email: 'kabir.shah@complichain.demo', role: 'AUDITOR', departmentName: 'Finance & Legal' },
+  { id: 'deccan-supplier', name: 'Deccan Fine Chemicals Ltd.', email: 'lab@deccanfinechem.demo', role: 'SUPPLIER', departmentName: 'Supply Chain' },
+];
+
 export default function Login() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
@@ -27,6 +36,8 @@ export default function Login() {
   useEffect(() => {
     if (IS_MOCK) api.demoAccounts().then(setAccounts).catch(() => {});
   }, []);
+
+  const demoAccounts = IS_MOCK ? accounts : LIVE_DEMO_ACCOUNTS;
 
   if (user) return <Navigate to={(location.state && location.state.from) || '/'} replace />;
 
@@ -51,7 +62,7 @@ export default function Login() {
           <h1>
             Every certificate, <em>current and provable.</em>
           </h1>
-          <p className="lead">One place for the licences, certifications, audits and regulatory approvals your departments depend on.</p>
+          <p className="lead">One place for GMP records, batch certificates, SOPs and CAPA evidence across your manufacturing teams.</p>
           <div className="pillars">
             {PILLARS.map(([Icon, title, text]) => (
               <div className="pillar" key={title}>
@@ -66,7 +77,7 @@ export default function Login() {
             ))}
           </div>
         </div>
-        <span className="muted small">Manufacturing · Pharma · BFSI · IT services</span>
+        <span className="muted small">Pharmaceutical &amp; Life Sciences Manufacturing</span>
       </div>
 
       <div className="login-form">
@@ -86,13 +97,14 @@ export default function Login() {
             Sign in
           </Button>
 
-          {IS_MOCK && accounts.length > 0 && (
+          {demoAccounts.length > 0 && (
             <>
               <p className="muted small" style={{ marginTop: 6 }}>
-                Demo accounts. Pick one to fill the form (password <span className="mono">{DEMO_PASSWORD}</span>):
+                Choose a demo account to fill the form. Shared demo password: <span className="mono">{DEMO_PASSWORD}</span>.
+                Each browser tab has its own sign-in.
               </p>
               <div className="accounts">
-                {accounts.map((a) => (
+                {demoAccounts.map((a) => (
                   <button
                     type="button"
                     key={a.id}
